@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    const uploadDir = path.join(process.cwd(), "uploads", "resumes");
+    const uploadBase = process.env.VERCEL ? "/tmp/uploads" : path.join(process.cwd(), "uploads");
+    const uploadDir = path.join(uploadBase, "resumes");
     await mkdir(uploadDir, { recursive: true });
     const safeName = `${session.profileId}_${Date.now()}_${fileName.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
     const fullPath = path.join(uploadDir, safeName);

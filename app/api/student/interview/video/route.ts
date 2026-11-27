@@ -30,13 +30,14 @@ export async function POST(req: NextRequest) {
     const bytes = await videoFile.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    const uploadDir = path.join(process.cwd(), "uploads", "videos");
+    const uploadBase = process.env.VERCEL ? "/tmp/uploads" : path.join(process.cwd(), "uploads");
+    const uploadDir = path.join(uploadBase, "videos");
     await mkdir(uploadDir, { recursive: true });
     const fileName = `${sessionId}_${Date.now()}.webm`;
     const fullPath = path.join(uploadDir, fileName);
     await writeFile(fullPath, buffer);
 
-    const relativePath = `uploads/videos/${fileName}`;
+    const relativePath = process.env.VERCEL ? fullPath : `uploads/videos/${fileName}`;
     await prisma.interviewSession.update({
       where: { id: sessionId },
       data: {
@@ -82,7 +83,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "No video recorded for this session" }, { status: 404 });
     }
 
-    const absPath = path.join(process.cwd(), interviewSession.videoPath);
+    const absPath = path.isAbsolute(interviewSession.videoPath)
+      ? interviewSession.videoPath
+      : path.join(process.cwd(), interviewSession.videoPath);
     const fileBuffer = await readFile(absPath);
 
     return new NextResponse(fileBuffer, {
