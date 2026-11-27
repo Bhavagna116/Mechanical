@@ -1,0 +1,395 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         String   @default("STUDENT") // ADMIN | STUDENT
+  isActive     Boolean  @default(true)
+  isTestRecord Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  student   Student?
+  admin     Admin?
+  auditLogs AuditLog[]
+}
+
+model Admin {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  fullName    String
+  department  String   @default("Mechanical Recruitment")
+  designation String   @default("Assessment Administrator")
+  createdAt   DateTime @default(now())
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examinations Examination[]
+  shortlists   ShortlistRecord[]
+}
+
+model Student {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  rollNumber        String   @unique
+  fullName          String
+  phone             String?
+  branch            String   @default("Mechanical Engineering")
+  specialization    String?
+  batch             String   @default("2026")
+  semester          String   @default("8th")
+  cgpa              Float?
+  college           String?
+  country           String   @default("India")
+  state             String?
+  city              String?
+  gender            String?
+  tenthBoard        String?
+  tenthPercentage   Float?
+  twelfthCollege    String?
+  twelfthPercentage Float?
+  degree            String   @default("B.Tech")
+  backlogs          Int      @default(0)
+  createdAt         DateTime @default(now())
+
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile           StudentProfile?
+  resumes           Resume[]
+  attempts          ExamAttempt[]
+  responses         StudentResponse[]
+  results           ExamResult[]
+  interviewSessions InterviewSession[]
+  shortlists        ShortlistRecord[]
+}
+
+model StudentProfile {
+  id                 String   @id @default(cuid())
+  studentId          String   @unique
+  skills             String   @default("[]") // JSON array
+  softwareKnowledge  String   @default("[]") // JSON array: AutoCAD, SolidWorks, ANSYS, etc.
+  internships        String   @default("[]") // JSON array
+  industrialTraining String   @default("")
+  academicProjects   String   @default("[]") // JSON array
+  certifications     String   @default("[]") // JSON array
+  workExperience     String   @default("[]") // JSON array
+  achievements       String   @default("[]") // JSON array
+  careerGoals        String   @default("")
+  bio                String   @default("")
+  updatedAt          DateTime @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model Resume {
+  id             String   @id @default(cuid())
+  studentId      String
+  fileName       String
+  fileType       String
+  fileSize       Int
+  storagePath    String
+  extractedText  String   @default("")
+  parsedDataJson String   @default("{}")
+  isLatest       Boolean  @default(true)
+  uploadedAt     DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model JobPosition {
+  id                  String   @id @default(cuid())
+  title               String   @unique
+  department          String   @default("Mechanical Engineering")
+  description         String
+  keySkillsJson       String   @default("[]")
+  sampleQuestionsJson String   @default("[]")
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+
+  examinations     Examination[]
+  interviewConfigs InterviewConfig[]
+  sessions         InterviewSession[]
+  shortlists       ShortlistRecord[]
+}
+
+model Examination {
+  id                 String    @id @default(cuid())
+  title              String
+  description        String
+  durationMinutes    Int       @default(90)
+  totalMarks         Int       @default(100)
+  passingPercentage  Float     @default(50)
+  negativeMarking    Float     @default(0)
+  randomizeQuestions Boolean   @default(true)
+  difficultyFilter   String    @default("ALL") // ALL | EASY | MODERATE | DIFFICULT | ADVANCED
+  startDate          DateTime?
+  endDate            DateTime?
+  isEnabled          Boolean   @default(true)
+  isPublished        Boolean   @default(true)
+  jobPositionId      String?
+  createdById        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  jobPosition      JobPosition?      @relation(fields: [jobPositionId], references: [id])
+  createdBy        Admin?            @relation(fields: [createdById], references: [id])
+  sections         ExamSection[]
+  attempts         ExamAttempt[]
+  results          ExamResult[]
+  interviewConfigs InterviewConfig[]
+  shortlists       ShortlistRecord[]
+}
+
+model ExamSection {
+  id              String @id @default(cuid())
+  examinationId   String
+  name            String
+  sectionType     String // APTITUDE | REASONING | MECHANICAL | ENGLISH | AI_INTERVIEW
+  orderIndex      Int
+  maxMarks        Float
+  questionCount   Int    @default(10)
+  durationMinutes Int    @default(20)
+  instructions    String @default("")
+
+  examination Examination       @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  responses   StudentResponse[]
+}
+
+model Question {
+  id                 String   @id @default(cuid())
+  sectionType        String // APTITUDE | REASONING | MECHANICAL | ENGLISH
+  subject            String
+  topic              String
+  difficulty         String   @default("MODERATE") // EASY | MODERATE | DIFFICULT | ADVANCED
+  questionType       String   @default("MCQ") // MCQ | NUMERICAL | DESCRIPTIVE
+  questionText       String
+  numericalAnswer    Float?
+  numericalTolerance Float?   @default(0.05)
+  explanation        String   @default("")
+  marks              Float    @default(1)
+  isSeedData         Boolean  @default(false)
+  createdAt          DateTime @default(now())
+
+  options   AnswerOption[]
+  responses StudentResponse[]
+}
+
+model AnswerOption {
+  id          String  @id @default(cuid())
+  questionId  String
+  optionLabel String // A | B | C | D
+  optionText  String
+  isCorrect   Boolean @default(false)
+
+  question  Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  responses StudentResponse[]
+}
+
+model ExamAttempt {
+  id                  String    @id @default(cuid())
+  studentId           String
+  examinationId       String
+  status              String    @default("IN_PROGRESS") // IN_PROGRESS | EXAM_SUBMITTED | COMPLETED
+  currentSectionIndex Int       @default(0)
+  questionOrderJson   String    @default("{}") // Map of sectionId -> questionIds[]
+  warningCount        Int       @default(0)
+  proctorEventsJson   String    @default("[]")
+  proctorTerminated   Boolean   @default(false)
+  startedAt           DateTime  @default(now())
+  expiresAt           DateTime
+  submittedAt         DateTime?
+  completedAt         DateTime?
+
+  student          Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examination      Examination       @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  responses        StudentResponse[]
+  result           ExamResult?
+  interviewSession InterviewSession?
+}
+
+model StudentResponse {
+  id                  String   @id @default(cuid())
+  attemptId           String
+  studentId           String
+  questionId          String
+  sectionId           String
+  selectedOptionId    String?
+  numericalResponse   Float?
+  descriptiveResponse String?
+  isCorrect           Boolean?
+  marksAwarded        Float    @default(0)
+  aiFeedback          String?
+  savedAt             DateTime @updatedAt
+
+  attempt        ExamAttempt   @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  student        Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  question       Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  section        ExamSection   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  selectedOption AnswerOption? @relation(fields: [selectedOptionId], references: [id])
+
+  @@unique([attemptId, questionId])
+}
+
+model ExamResult {
+  id                       String   @id @default(cuid())
+  attemptId                String   @unique
+  studentId                String
+  examinationId            String
+  aptitudeScore            Float    @default(0)
+  reasoningScore           Float    @default(0)
+  mechanicalScore          Float    @default(0)
+  englishScore             Float    @default(0)
+  interviewScore           Float    @default(0) // Normalized out of 20
+  totalScore               Float    @default(0) // Out of 100
+  percentage               Float    @default(0)
+  grade                    String   @default("C")
+  rank                     Int?
+  strengthsJson            String   @default("[]")
+  improvementsJson         String   @default("[]")
+  technicalAssessment      String   @default("")
+  communicationAssessment  String   @default("")
+  recommendedPositionsJson String   @default("[]")
+  isTestRecord             Boolean  @default(false)
+  generatedAt              DateTime @default(now())
+
+  attempt     ExamAttempt       @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  student     Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examination Examination       @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  shortlists  ShortlistRecord[]
+}
+
+model InterviewConfig {
+  id                      String   @id @default(cuid())
+  examinationId           String?
+  jobPositionId           String?
+  durationMinutes         Int      @default(15)
+  difficulty              String   @default("MODERATE")
+  enableResumeQuestions   Boolean  @default(true)
+  evaluationCriteriaJson  String   @default("{}")
+  predefinedQuestionsJson String   @default("[]")
+  requireConsent          Boolean  @default(true)
+  retentionNotice         String   @default("Recordings and transcripts are stored securely for recruitment evaluation and retained for 90 days unless deletion is requested.")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  examination Examination?       @relation(fields: [examinationId], references: [id], onDelete: SetNull)
+  jobPosition JobPosition?       @relation(fields: [jobPositionId], references: [id], onDelete: SetNull)
+  questions   InterviewQuestion[]
+  sessions    InterviewSession[]
+}
+
+model InterviewQuestion {
+  id            String  @id @default(cuid())
+  configId      String?
+  sessionId     String?
+  questionOrder Int
+  sourceType    String  @default("PREDEFINED") // PREDEFINED | RESUME | POSITION | FOLLOW_UP
+  questionText  String
+  expectedFocus String  @default("")
+
+  config      InterviewConfig?      @relation(fields: [configId], references: [id], onDelete: Cascade)
+  session     InterviewSession?     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  transcripts InterviewTranscript[]
+}
+
+model InterviewSession {
+  id                   String    @id @default(cuid())
+  attemptId            String    @unique
+  studentId            String
+  configId             String?
+  jobPositionId        String?
+  status               String    @default("NOT_STARTED") // NOT_STARTED | IN_PROGRESS | COMPLETED
+  consentGiven         Boolean   @default(false)
+  recordingNoticeAck   Boolean   @default(false)
+  cameraCheckPassed    Boolean   @default(false)
+  micCheckPassed       Boolean   @default(false)
+  connectionStatus     String    @default("GOOD")
+  currentQuestionIndex Int       @default(0)
+  startedAt            DateTime?
+  endedAt              DateTime?
+  durationSeconds      Int       @default(0)
+  videoPath            String?
+  videoMimeType        String?
+  isMockMode           Boolean   @default(true)
+
+  attempt     ExamAttempt           @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  student     Student               @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  config      InterviewConfig?      @relation(fields: [configId], references: [id])
+  jobPosition JobPosition?          @relation(fields: [jobPositionId], references: [id])
+  questions   InterviewQuestion[]
+  transcripts InterviewTranscript[]
+  evaluation  AIEvaluation?
+}
+
+model InterviewTranscript {
+  id               String   @id @default(cuid())
+  sessionId        String
+  questionId       String?
+  questionText     String
+  answerText       String
+  audioDurationSec Int      @default(0)
+  timestamp        DateTime @default(now())
+
+  session  InterviewSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question InterviewQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+}
+
+model AIEvaluation {
+  id                      String   @id @default(cuid())
+  sessionId               String   @unique
+  englishCommScore        Float    @default(0) // 0 - 25
+  technicalKnowledgeScore Float    @default(0) // 0 - 25
+  confidenceQualityScore  Float    @default(0) // 0 - 15
+  problemSolvingScore     Float    @default(0) // 0 - 15
+  professionalismScore    Float    @default(0) // 0 - 10
+  visualPresentationScore Float    @default(0) // 0 - 10
+  totalRawScore           Float    @default(0) // 0 - 100
+  normalizedScore         Float    @default(0) // 0 - 20
+  overallFeedback         String   @default("")
+  strengthsJson           String   @default("[]")
+  improvementsJson        String   @default("[]")
+  humanReviewRequested    Boolean  @default(false)
+  humanReviewerNotes      String?
+  humanAdjustedScore      Float?
+  isMockEvaluation        Boolean  @default(true)
+  createdAt               DateTime @default(now())
+
+  session InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model ShortlistRecord {
+  id            String   @id @default(cuid())
+  studentId     String
+  examinationId String?
+  jobPositionId String?
+  resultId      String?
+  status        String   @default("UNDER_REVIEW") // SHORTLISTED | UNDER_REVIEW | REJECTED | TRAINING_REQUIRED
+  notes         String   @default("")
+  updatedById   String?
+  updatedAt     DateTime @updatedAt
+
+  student     Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examination Examination? @relation(fields: [examinationId], references: [id], onDelete: SetNull)
+  jobPosition JobPosition? @relation(fields: [jobPositionId], references: [id], onDelete: SetNull)
+  result      ExamResult?  @relation(fields: [resultId], references: [id], onDelete: SetNull)
+  updatedBy   Admin?       @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String
+  entityType  String
+  entityId    String?
+  detailsJson String   @default("{}")
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
